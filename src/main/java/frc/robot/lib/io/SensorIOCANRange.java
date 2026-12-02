@@ -19,14 +19,16 @@ public class SensorIOCANRange implements SensorIO {
   public static class SensorIOCANRangeConfig {
     public final int canId;
     public final String canBus;
-    public double maxDistanceMeters = 0.5;
+    public double maxDistanceMeters = 0.12;
+    public double minDistanceMeters = 0.01;
+    public double triggerHysteresisMeters = 0.02;
     public double minSignalStrength = 2500;
-    public double proximityThreshold = 0.4;
+    public double proximityThreshold = 0.08;
     public double proximityHysteresis = 0.01;
     public double fovCenterXDeg = 0.0;
     public double fovCenterYDeg = 0.0;
     public double fovRangeXDeg = 27.0;
-    public double fovRangeYDeg = 6.75;
+    public double fovRangeYDeg = 27.0;
     public double updateFrequencyHz = 50.0;
 
     public SensorIOCANRangeConfig(int canId, String canBus) {
@@ -36,6 +38,16 @@ public class SensorIOCANRange implements SensorIO {
 
     public SensorIOCANRangeConfig withMaxDistance(double maxDistanceMeters) {
       this.maxDistanceMeters = maxDistanceMeters;
+      return this;
+    }
+
+    public SensorIOCANRangeConfig withMinDistance(double minDistanceMeters) {
+      this.minDistanceMeters = minDistanceMeters;
+      return this;
+    }
+
+    public SensorIOCANRangeConfig withTriggerHysteresis(double hysteresisMeters) {
+      this.triggerHysteresisMeters = hysteresisMeters;
       return this;
     }
 
@@ -112,8 +124,15 @@ public class SensorIOCANRange implements SensorIO {
     inputs.signalStrength = signalStrength.getValueAsDouble();
     inputs.isDetected = Boolean.TRUE.equals(isDetected.getValue());
 
-    // Only trigger if the hardware proximity fires AND distance is within our configured max
-    boolean withinRange = inputs.isDetected && inputs.distanceMeters <= config.maxDistanceMeters;
+    // Reject invalid readings (device reports 0 when the measurement is not valid) and
+    // readings with too weak a return signal, then gate on the distance band.
+    boolean readingValid =
+        inputs.distanceMeters > config.minDistanceMeters
+            && inputs.signalStrength >= config.minSignalStrength;
+    double triggerDistance =
+        config.maxDistanceMeters
+            + (inputs.isTriggered ? config.triggerHysteresisMeters : 0.0);
+    boolean withinRange = readingValid && inputs.distanceMeters <= triggerDistance;
     inputs.isTriggered = triggerDebouncer.calculate(withinRange);
   }
 }

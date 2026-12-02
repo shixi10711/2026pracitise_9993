@@ -156,6 +156,15 @@ public class MotorIOPhoenix6 implements MotorIO {
       followers.add(new FollowerConfig(id, opposeMasterDirection));
       return this;
     }
+
+    /**
+     * Enables Motion Magic with no jerk limit. Delegates to {@link #withMotionMagic(double, double,
+     * double)} with a jerk of 0, which is how the profile behaves when jerk is left unconstrained.
+     */
+    public MotorIOPhoenix6Config withMotionMagic(
+        double cruiseVelocityRotPerSec, double accelerationRotPerSecSq) {
+      return withMotionMagic(cruiseVelocityRotPerSec, accelerationRotPerSecSq, 0.0);
+    }
   }
 
   public static record FollowerConfig(int id, boolean opposeMasterDirection) {}
